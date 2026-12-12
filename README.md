@@ -2,7 +2,7 @@
 
 **Watch a matrix come apart into rotate · stretch · rotate.**
 
-### ▶ [Live demo](https://YOUR-USERNAME.github.io/svd-in-motion/)
+### ▶ [Live demo](https://vlad-bukshtynov.github.io/svd-in-motion/)
 
 ![SVD in Motion](social-preview.png)
 
