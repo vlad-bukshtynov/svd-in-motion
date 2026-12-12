@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SVD in Motion — watching a matrix decompose</title>
+  <meta name="description" content="Interactive, step-by-step visualization of the Golub–Kahan–Reinsch singular value decomposition algorithm.">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="bg" aria-hidden="true"><i></i><i></i><i></i></div>
+
+  <header class="top">
+    <div class="brand">
+      <div class="logo">Σ</div>
+      <div>
+        <h1>SVD <span>in motion</span></h1>
+        <p>Watch an integer matrix come apart into <em>rotate · stretch · rotate</em>.
+          Inspired by Cleve Moler’s 1976 Los Alamos film <em>Matrix Singular Value Decomposition</em>.</p>
+      </div>
+    </div>
+    <div class="formula" id="formula">A</div>
+  </header>
+
+  <main class="layout">
+    <!-- ============ Controls ============ -->
+    <aside class="panel controls">
+      <h2>Matrix</h2>
+      <div class="sizes">
+        <label>Rows
+          <div class="stepper" data-target="rows">
+            <button type="button" data-d="-1" aria-label="fewer rows">−</button>
+            <output id="rowsOut">4</output>
+            <button type="button" data-d="1" aria-label="more rows">+</button>
+          </div>
+        </label>
+        <span class="times">×</span>
+        <label>Columns
+          <div class="stepper" data-target="cols">
+            <button type="button" data-d="-1" aria-label="fewer columns">−</button>
+            <output id="colsOut">4</output>
+            <button type="button" data-d="1" aria-label="more columns">+</button>
+          </div>
+        </label>
+      </div>
+
+      <label class="field">Example
+        <select id="preset">
+          <option value="random">Random integers (−9 … 9)</option>
+          <option value="rank2">Rank 2: [1 2 3; 4 5 6; 7 8 9]</option>
+          <option value="rank1">Rank 1: an outer product</option>
+          <option value="defective">Not diagonalizable: [1 1; 0 1]</option>
+          <option value="rotation">Repeated σ: [0 −2; 2 0]</option>
+          <option value="zero">The zero matrix</option>
+          <option value="tall">Tall 6×3</option>
+          <option value="wide">Wide 2×5</option>
+        </select>
+      </label>
+
+      <div class="seedrow">
+        <label class="field">Seed
+          <input id="seed" type="number" min="0" max="999999" step="1" value="1976">
+        </label>
+        <button type="button" id="dice" class="ghost" title="New random matrix">🎲 Random</button>
+      </div>
+
+      <div class="editor-wrap">
+        <div id="editor" class="editor" aria-label="Matrix entries"></div>
+        <p class="hint">Integers only (−999 … 999). Click a cell to edit.</p>
+      </div>
+
+      <button type="button" id="go" class="primary">▶ Decompose</button>
+    </aside>
+
+    <!-- ============ Stage ============ -->
+    <section class="panel stage">
+      <div class="phases" id="phases">
+        <span data-p="1"><b>1</b> Bidiagonalize</span>
+        <span data-p="2"><b>2</b> Chase the bulge</span>
+        <span data-p="3"><b>3</b> Polish</span>
+      </div>
+
+      <div class="gridbox">
+        <div id="grid" class="grid"></div>
+      </div>
+
+      <div class="legend">
+        <span><i class="sw pos"></i>positive</span>
+        <span><i class="sw neg"></i>negative</span>
+        <span><i class="sw zero"></i>exactly 0</span>
+        <span><i class="sw target"></i>being zeroed</span>
+        <span><i class="sw bulge"></i>bulge</span>
+        <span><i class="sw locked"></i>converged σ</span>
+        <label class="toggle"><input type="checkbox" id="showNums" checked> numbers</label>
+      </div>
+
+      <div class="transport">
+        <button type="button" id="restart" class="icon" title="Restart (R)">⟲</button>
+        <button type="button" id="play" class="icon big" title="Play / pause (Space)">▶</button>
+        <button type="button" id="step" class="icon" title="Next step (→)">⏵</button>
+        <button type="button" id="finish" class="icon" title="Jump to the end (End)">⏭</button>
+        <div class="progress"><div id="bar"></div></div>
+        <span id="counter" class="counter">0 / 0</span>
+        <label class="speed" title="Speed">🐢<input type="range" id="speed" min="1" max="10" value="4">🐇</label>
+      </div>
+    </section>
+
+    <!-- ============ Explanation + convergence ============ -->
+    <aside class="panel side">
+      <div class="explain">
+        <div class="tag" id="phaseTag">Ready</div>
+        <h3 id="stepTitle">Choose a matrix</h3>
+        <p id="stepText">Then press Decompose.</p>
+      </div>
+      <div class="conv">
+        <h4>Off-diagonal entries |e<sub>k</sub>| <small>(log scale, per QR sweep)</small></h4>
+        <svg id="plot" viewBox="0 0 340 210" role="img" aria-label="Convergence of the superdiagonal entries"></svg>
+        <p class="hint" id="plotHint">Phase 2 drives these to zero — typically several digits per sweep.</p>
+      </div>
+    </aside>
+
+    <!-- ============ Results ============ -->
+    <section class="panel results" id="results" hidden>
+      <div class="res-head">
+        <h2>Result</h2>
+        <div id="checks" class="checks"></div>
+      </div>
+      <div class="res-body">
+        <div class="sigmas">
+          <h4>Singular values</h4>
+          <div id="sigmaBars"></div>
+        </div>
+        <div class="factors" id="factors"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Algorithm: Householder bidiagonalization + Golub–Kahan implicit-shift QR (Wilkinson shift), all in double precision.
+    Runs entirely in your browser, offline.
+  </footer>
+
+  <script src="js/svd.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
